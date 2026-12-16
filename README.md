@@ -1,6 +1,6 @@
 # Voxel City
 
-Android voxel demolition prototype inspired by sandbox destruction games.
+Android voxel demolition prototype inspired by sandbox destruction games.\n\nBuild status is checked automatically on each update to the main branch.
 
 ## Current prototype
 - Landscape Android game screen.

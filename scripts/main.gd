@@ -5,6 +5,7 @@ const VOXEL := 0.92
 var blocks: Dictionary = {}
 var debris_nodes: Array[RigidBody3D] = []
 var rng := RandomNumberGenerator.new()
+var material_cache: Dictionary = {}
 
 func _ready() -> void:
     rng.randomize()
@@ -14,9 +15,13 @@ func _ready() -> void:
     _build_street_props()
 
 func _mat(color: Color, roughness: float = 0.88) -> StandardMaterial3D:
+    var key := color.to_html(false) + "_" + str(roughness)
+    if material_cache.has(key):
+        return material_cache[key]
     var m := StandardMaterial3D.new()
     m.albedo_color = color
     m.roughness = roughness
+    material_cache[key] = m
     return m
 
 func _setup_environment() -> void:
@@ -109,17 +114,16 @@ func _build_city() -> void:
         [Color(0.52, 0.53, 0.48), Color(0.70, 0.67, 0.58), Color(0.22, 0.25, 0.24)]
     ]
     var lot_positions := [
-        Vector2(-16, -16), Vector2(16, -16), Vector2(-16, 16), Vector2(16, 16),
-        Vector2(-30, -8), Vector2(30, 8), Vector2(-8, -30), Vector2(8, 30)
+        Vector2(-15, -15), Vector2(15, -15), Vector2(-15, 15), Vector2(15, 15)
     ]
     for i in range(lot_positions.size()):
         var lot: Vector2 = lot_positions[i]
         _build_building(Vector3(lot.x, 0, lot.y), palettes[i % palettes.size()], i)
 
 func _build_building(origin: Vector3, palette: Array, seed: int) -> void:
-    var w := rng.randi_range(7, 10)
-    var d := rng.randi_range(7, 10)
-    var floors := rng.randi_range(4, 7)
+    var w := rng.randi_range(6, 8)
+    var d := rng.randi_range(6, 8)
+    var floors := rng.randi_range(3, 5)
     var wall: Color = palette[0]
     var trim: Color = palette[1]
     var glass: Color = palette[2]

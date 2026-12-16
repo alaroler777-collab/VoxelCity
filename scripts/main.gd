@@ -184,7 +184,7 @@ func _add_voxel(pos: Vector3, color: Color, destructible: bool) -> void:
 func _build_street_props() -> void:
     for z in range(-36, 37, 12):
         for side in [-1, 1]:
-            var x := side * 7.0
+            var x: float = float(side) * 7.0
             _static_box(self, Vector3(x, 2.1, z), Vector3(0.16, 4.2, 0.16), Color(0.18, 0.2, 0.21))
             _static_box(self, Vector3(x, 4.2, z), Vector3(0.9, 0.18, 0.55), Color(0.9, 0.78, 0.48))
     # Parked cars with destructible body panels.
@@ -194,7 +194,7 @@ func _build_street_props() -> void:
         _static_box(self, Vector3(x, 0.65, z), Vector3(2.1, 0.8, 4.0), Color(0.25 + i * 0.08, 0.18, 0.16 + i * 0.09))
         _static_box(self, Vector3(x, 1.22, z), Vector3(1.65, 0.55, 2.0), Color(0.13, 0.19, 0.23))
         for side in [-1, 1]:
-            _static_box(self, Vector3(x + side * 0.92, 0.38, z - 1.2), Vector3(0.22, 0.48, 0.85), Color(0.08, 0.09, 0.1))
+            _static_box(self, Vector3(x + float(side) * 0.92, 0.38, z - 1.2), Vector3(0.22, 0.48, 0.85), Color(0.08, 0.09, 0.1))
 
 func destroy_at(world_position: Vector3, radius: float = 1.5, power: float = 3.2, limit_override: int = -1) -> int:
     var candidates: Array[StaticBody3D] = []
@@ -241,7 +241,7 @@ func _spawn_debris(pos: Vector3, color: Color, power: float, origin: Vector3) ->
     debris.apply_central_impulse(direction * power * rng.randf_range(0.65, 1.35))
     debris_nodes.append(debris)
     if debris_nodes.size() > MAX_DEBRIS:
-        var old := debris_nodes.pop_front()
+        var old: RigidBody3D = debris_nodes.pop_front()
         if is_instance_valid(old):
             old.queue_free()
     get_tree().create_timer(7.0).timeout.connect(func():

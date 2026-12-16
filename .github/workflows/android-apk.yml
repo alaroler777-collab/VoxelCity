@@ -29,8 +29,8 @@ jobs:
         shell: bash
         run: |
           echo "JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" >> "$GITHUB_ENV"
-          sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install Godot Android export templates
         shell: bash
@@ -59,7 +59,7 @@ jobs:
         run: godot --headless --editor --path . --quit
 
       - name: Export APK
-        run: godot --headless --path . --export-debug "Android" build/VoxelCity.apk
+        run: godot --headless --verbose --path . --export-debug "Android" build/VoxelCity.apk
 
       - name: Verify APK
         run: test -s build/VoxelCity.apk

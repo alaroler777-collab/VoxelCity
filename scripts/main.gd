@@ -1,6 +1,6 @@
 extends Node3D
 
-const CITY_RADIUS := 5
+const CITY_RADIUS := 3
 const MAX_DEBRIS := 90
 var blocks: Dictionary = {}
 var debris_nodes: Array[Node3D] = []
@@ -64,9 +64,9 @@ func _build_city() -> void:
                 continue
             if rng.randf() < 0.13:
                 continue
-            var floors := rng.randi_range(3, 10)
-            var width := rng.randi_range(4, 7)
-            var depth := rng.randi_range(4, 7)
+            var floors := rng.randi_range(3, 6)
+            var width := rng.randi_range(3, 5)
+            var depth := rng.randi_range(3, 5)
             var base := Vector3(gx * 10.0, 0, gz * 10.0)
             var col: Color = palette[rng.randi_range(0, palette.size() - 1)]
             for y in range(floors):
@@ -76,7 +76,7 @@ func _build_city() -> void:
                             continue
                         if x > 0 and x < width - 1 and z > 0 and z < depth - 1 and rng.randf() < 0.035:
                             continue
-                        var p := base + Vector3(x - width / 2.0, y, z - depth / 2.0)
+                        var p := base + Vector3(x - width / 2.0, y + 0.5, z - depth / 2.0)
                         var tint := col.lightened(0.07 if (x + z) % 2 == 0 else 0.0)
                         _add_voxel(p, tint)
 
@@ -104,7 +104,7 @@ func _add_voxel(pos: Vector3, color: Color) -> void:
 func _build_road_markings() -> void:
     var road_mat := StandardMaterial3D.new()
     road_mat.albedo_color = Color(0.82, 0.76, 0.48)
-    for i in range(-5, 6):
+    for i in range(-3, 4):
         for j in range(-5, 6):
             var stripe := MeshInstance3D.new()
             var mesh := BoxMesh.new()

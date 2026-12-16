@@ -56,10 +56,10 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event is InputEventScreenTouch:
         if event.pressed and event.position.x > get_viewport().size.x * 0.43:
             touch_look_id = event.index
+        elif not event.pressed and event.index == touch_look_id:
+            touch_look_id = -1
     elif event is InputEventScreenDrag and event.index == touch_look_id:
         _look(event.relative)
-    elif event is InputEventScreenTouch and not event.pressed and event.index == touch_look_id:
-        touch_look_id = -1
     elif event is InputEventKey and event.pressed:
         if event.keycode == KEY_ESCAPE:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -1,155 +1,204 @@
 extends Node3D
 
-const CITY_RADIUS := 3
-const MAX_DEBRIS := 90
+const MAX_DEBRIS := 110
+const VOXEL := 0.92
 var blocks: Dictionary = {}
-var debris_nodes: Array[Node3D] = []
+var debris_nodes: Array[RigidBody3D] = []
 var rng := RandomNumberGenerator.new()
-var player: Node3D
 
 func _ready() -> void:
     rng.randomize()
-    player = get_node_or_null("Player")
     _setup_environment()
+    _build_ground_and_roads()
     _build_city()
-    _build_road_markings()
-    _build_park()
+    _build_street_props()
+
+func _mat(color: Color, roughness: float = 0.88) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color
+    m.roughness = roughness
+    return m
 
 func _setup_environment() -> void:
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
-    env.sky = Sky.new()
+    var sky := Sky.new()
+    var sky_mat := ProceduralSkyMaterial.new()
+    sky_mat.sky_top_color = Color(0.16, 0.25, 0.39)
+    sky_mat.sky_horizon_color = Color(0.67, 0.72, 0.76)
+    sky_mat.ground_bottom_color = Color(0.12, 0.14, 0.16)
+    sky_mat.ground_horizon_color = Color(0.43, 0.46, 0.48)
+    sky.sky_material = sky_mat
+    env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.76, 0.81, 0.9)
-    env.ambient_light_energy = 0.8
+    env.ambient_light_color = Color(0.72, 0.77, 0.86)
+    env.ambient_light_energy = 0.72
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.fog_enabled = true
-    env.fog_light_color = Color(0.65, 0.73, 0.82)
-    env.fog_density = 0.0018
+    env.fog_light_color = Color(0.58, 0.64, 0.69)
+    env.fog_density = 0.0012
+    env.ssr_enabled = false
     $WorldEnvironment.environment = env
 
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -28, 0)
-    sun.light_energy = 1.2
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.25
     sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 65.0
     add_child(sun)
 
-    var ground := StaticBody3D.new()
-    ground.name = "Ground"
-    ground.position = Vector3(0, -0.5, 0)
-    var ground_mesh := BoxMesh.new()
-    ground_mesh.size = Vector3(120, 1, 120)
-    var ground_mi := MeshInstance3D.new()
-    ground_mi.mesh = ground_mesh
-    var ground_mat := StandardMaterial3D.new()
-    ground_mat.albedo_color = Color(0.19, 0.23, 0.22)
-    ground_mi.material_override = ground_mat
-    ground.add_child(ground_mi)
-    var ground_shape := CollisionShape3D.new()
-    var ground_box := BoxShape3D.new()
-    ground_box.size = ground_mesh.size
-    ground_shape.shape = ground_box
-    ground.add_child(ground_shape)
-    add_child(ground)
-
-func _build_city() -> void:
-    var palette := [
-        Color(0.55, 0.59, 0.63), Color(0.68, 0.58, 0.46),
-        Color(0.42, 0.51, 0.59), Color(0.72, 0.70, 0.62),
-        Color(0.39, 0.43, 0.48), Color(0.64, 0.68, 0.66)
-    ]
-    for gx in range(-CITY_RADIUS, CITY_RADIUS + 1):
-        for gz in range(-CITY_RADIUS, CITY_RADIUS + 1):
-            if abs(gx) <= 1 and abs(gz) <= 1:
-                continue
-            if rng.randf() < 0.13:
-                continue
-            var floors := rng.randi_range(3, 6)
-            var width := rng.randi_range(3, 5)
-            var depth := rng.randi_range(3, 5)
-            var base := Vector3(gx * 10.0, 0, gz * 10.0)
-            var col: Color = palette[rng.randi_range(0, palette.size() - 1)]
-            for y in range(floors):
-                for x in range(width):
-                    for z in range(depth):
-                        if y > 0 and y % 2 == 1 and (x == 0 or x == width - 1) and z % 2 == 0:
-                            continue
-                        if x > 0 and x < width - 1 and z > 0 and z < depth - 1 and rng.randf() < 0.035:
-                            continue
-                        var p := base + Vector3(x - width / 2.0, y + 0.5, z - depth / 2.0)
-                        var tint := col.lightened(0.07 if (x + z) % 2 == 0 else 0.0)
-                        _add_voxel(p, tint)
-
-func _add_voxel(pos: Vector3, color: Color) -> void:
-    var body := StaticBody3D.new()
-    body.position = pos
-    body.set_meta("destructible", true)
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3.ONE * 0.96
-    var mi := MeshInstance3D.new()
-    mi.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = 0.9
-    mi.material_override = mat
-    body.add_child(mi)
-    var shape := CollisionShape3D.new()
-    var box := BoxShape3D.new()
-    box.size = Vector3.ONE * 0.96
-    shape.shape = box
-    body.add_child(shape)
-    add_child(body)
-    blocks[body.get_instance_id()] = body
-
-func _build_road_markings() -> void:
-    var road_mat := StandardMaterial3D.new()
-    road_mat.albedo_color = Color(0.82, 0.76, 0.48)
-    for i in range(-3, 4):
-        for j in range(-5, 6):
-            var stripe := MeshInstance3D.new()
-            var mesh := BoxMesh.new()
-            mesh.size = Vector3(0.18, 0.025, 1.2)
-            stripe.mesh = mesh
-            stripe.position = Vector3(i * 10.0 + 5.0, 0.02, j * 10.0)
-            stripe.material_override = road_mat
-            add_child(stripe)
-
-func _build_park() -> void:
-    for i in range(14):
-        var x := rng.randf_range(-9.0, 9.0)
-        var z := rng.randf_range(-9.0, 9.0)
-        if abs(x) < 3.0 and abs(z) < 3.0:
-            continue
-        var trunk := _make_prop(Vector3(x, 1.0, z), Vector3(0.45, 2.0, 0.45), Color(0.32, 0.2, 0.12))
-        add_child(trunk)
-        var crown := _make_prop(Vector3(x, 2.5, z), Vector3(2.0, 2.0, 2.0), Color(0.16, 0.38, 0.2))
-        add_child(crown)
-
-func _make_prop(pos: Vector3, size: Vector3, color: Color) -> StaticBody3D:
+func _static_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, collision := true) -> StaticBody3D:
     var body := StaticBody3D.new()
     body.position = pos
     var mesh := BoxMesh.new()
     mesh.size = size
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mi.material_override = mat
+    mi.material_override = _mat(color)
+    body.add_child(mi)
+    if collision:
+        var shape := CollisionShape3D.new()
+        var box := BoxShape3D.new()
+        box.size = size
+        shape.shape = box
+        body.add_child(shape)
+    parent.add_child(body)
+    return body
+
+func _build_ground_and_roads() -> void:
+    _static_box(self, Vector3(0, -0.65, 0), Vector3(110, 1, 110), Color(0.22, 0.25, 0.24))
+    var asphalt := _mat(Color(0.105, 0.12, 0.13))
+    var road_mesh := BoxMesh.new()
+    road_mesh.size = Vector3(10.5, 0.12, 100)
+    var road := MeshInstance3D.new()
+    road.mesh = road_mesh
+    road.position = Vector3(0, -0.06, 0)
+    road.material_override = asphalt
+    add_child(road)
+    var cross := MeshInstance3D.new()
+    var cross_mesh := BoxMesh.new()
+    cross_mesh.size = Vector3(100, 0.12, 10.5)
+    cross.mesh = cross_mesh
+    cross.position.y = -0.055
+    cross.material_override = asphalt
+    add_child(cross)
+    var line_mat := _mat(Color(0.86, 0.75, 0.43))
+    for z in range(-45, 46, 5):
+        _visual_box(Vector3(0, 0.012, z), Vector3(0.16, 0.025, 2.1), line_mat)
+    for x in range(-45, 46, 5):
+        _visual_box(Vector3(x, 0.012, 0), Vector3(2.1, 0.025, 0.16), line_mat)
+    var curb_mat := _mat(Color(0.48, 0.49, 0.47))
+    for side in [-1, 1]:
+        _static_box(self, Vector3(side * 5.55, 0.12, 0), Vector3(0.35, 0.3, 100), Color(0.48, 0.49, 0.47))
+        _static_box(self, Vector3(0, 0.12, side * 5.55), Vector3(100, 0.3, 0.35), Color(0.48, 0.49, 0.47))
+
+func _visual_box(pos: Vector3, size: Vector3, material: Material) -> void:
+    var mi := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mi.mesh = mesh
+    mi.position = pos
+    mi.material_override = material
+    add_child(mi)
+
+func _build_city() -> void:
+    var palettes := [
+        [Color(0.48, 0.51, 0.53), Color(0.62, 0.59, 0.52), Color(0.24, 0.29, 0.33)],
+        [Color(0.54, 0.43, 0.34), Color(0.68, 0.62, 0.51), Color(0.20, 0.24, 0.28)],
+        [Color(0.38, 0.47, 0.51), Color(0.58, 0.63, 0.64), Color(0.17, 0.22, 0.25)],
+        [Color(0.52, 0.53, 0.48), Color(0.70, 0.67, 0.58), Color(0.22, 0.25, 0.24)]
+    ]
+    var lot_positions := [
+        Vector2(-16, -16), Vector2(16, -16), Vector2(-16, 16), Vector2(16, 16),
+        Vector2(-30, -8), Vector2(30, 8), Vector2(-8, -30), Vector2(8, 30)
+    ]
+    for i in range(lot_positions.size()):
+        var lot: Vector2 = lot_positions[i]
+        _build_building(Vector3(lot.x, 0, lot.y), palettes[i % palettes.size()], i)
+
+func _build_building(origin: Vector3, palette: Array, seed: int) -> void:
+    var w := rng.randi_range(7, 10)
+    var d := rng.randi_range(7, 10)
+    var floors := rng.randi_range(4, 7)
+    var wall := palette[0] as Color
+    var trim := palette[1] as Color
+    var glass := palette[2] as Color
+    var floor_height := 2.6
+    var height := floors * floor_height
+    # Solid lower floor, upper floors have window openings and visible interiors.
+    for y in range(floors * 3):
+        var level := int(y / 3)
+        for x in range(w):
+            for z in range(d):
+                var edge := x == 0 or x == w - 1 or z == 0 or z == d - 1
+                var is_window := false
+                if level > 0 and edge:
+                    if (z == 0 or z == d - 1):
+                        is_window = x > 1 and x < w - 2 and x % 2 == 0 and y % 3 != 0
+                    else:
+                        is_window = z > 1 and z < d - 2 and z % 2 == 0 and y % 3 != 0
+                if is_window:
+                    if y % 3 == 1:
+                        _add_voxel(origin + Vector3(x - w / 2.0, y * 0.86 + 0.45, z - d / 2.0), glass, true)
+                    continue
+                var color: Color = trim if y % 3 == 0 else wall
+                if edge and y % 3 == 0:
+                    color = trim
+                _add_voxel(origin + Vector3(x - w / 2.0, y * 0.86 + 0.45, z - d / 2.0), color, true)
+    # Roof parapet and rooftop equipment.
+    for x in range(w):
+        _add_voxel(origin + Vector3(x - w / 2.0, height + 0.35, -d / 2.0), trim, true)
+        _add_voxel(origin + Vector3(x - w / 2.0, height + 0.35, d / 2.0), trim, true)
+    for z in range(d):
+        _add_voxel(origin + Vector3(-w / 2.0, height + 0.35, z - d / 2.0), trim, true)
+        _add_voxel(origin + Vector3(w / 2.0, height + 0.35, z - d / 2.0), trim, true)
+    _static_box(self, origin + Vector3(0, height + 0.9, 0), Vector3(2.1, 1.1, 2.1), Color(0.29, 0.31, 0.32))
+    # Shopfront / entrance awning.
+    _static_box(self, origin + Vector3(0, 1.8, d / 2.0 + 0.45), Vector3(3.8, 0.22, 1.0), Color(0.17, 0.22, 0.25))
+    _static_box(self, origin + Vector3(0, 0.9, d / 2.0 + 0.1), Vector3(2.0, 1.7, 0.12), glass)
+
+func _add_voxel(pos: Vector3, color: Color, destructible: bool) -> void:
+    var body := StaticBody3D.new()
+    body.position = pos
+    if destructible:
+        body.set_meta("destructible", true)
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3.ONE * VOXEL
+    var mi := MeshInstance3D.new()
+    mi.mesh = mesh
+    mi.material_override = _mat(color)
     body.add_child(mi)
     var shape := CollisionShape3D.new()
     var box := BoxShape3D.new()
-    box.size = size
+    box.size = Vector3.ONE * VOXEL
     shape.shape = box
     body.add_child(shape)
-    return body
+    add_child(body)
+    if destructible:
+        blocks[body.get_instance_id()] = body
 
-func destroy_at(world_position: Vector3, radius: float = 1.45, power: float = 3.0) -> int:
-    var candidates: Array[Node3D] = []
+func _build_street_props() -> void:
+    for z in range(-36, 37, 12):
+        for side in [-1, 1]:
+            var x := side * 7.0
+            _static_box(self, Vector3(x, 2.1, z), Vector3(0.16, 4.2, 0.16), Color(0.18, 0.2, 0.21))
+            _static_box(self, Vector3(x, 4.2, z), Vector3(0.9, 0.18, 0.55), Color(0.9, 0.78, 0.48))
+    # Parked cars with destructible body panels.
+    for i in range(4):
+        var z := -25.0 + i * 15.0
+        var x := 7.8 if i % 2 == 0 else -7.8
+        _static_box(self, Vector3(x, 0.65, z), Vector3(2.1, 0.8, 4.0), Color(0.25 + i * 0.08, 0.18, 0.16 + i * 0.09))
+        _static_box(self, Vector3(x, 1.22, z), Vector3(1.65, 0.55, 2.0), Color(0.13, 0.19, 0.23))
+        for side in [-1, 1]:
+            _static_box(self, Vector3(x + side * 0.92, 0.38, z - 1.2), Vector3(0.22, 0.48, 0.85), Color(0.08, 0.09, 0.1))
+
+func destroy_at(world_position: Vector3, radius: float = 1.5, power: float = 3.2, limit_override: int = -1) -> int:
+    var candidates: Array[StaticBody3D] = []
     for value in blocks.values():
         if is_instance_valid(value) and value.global_position.distance_to(world_position) <= radius:
             candidates.append(value)
     candidates.sort_custom(func(a, b): return a.global_position.distance_to(world_position) < b.global_position.distance_to(world_position))
-    var limit := mini(12 if radius > 2.0 else 4, candidates.size())
+    var limit := mini(limit_override if limit_override > 0 else (18 if radius > 2.0 else 5), candidates.size())
     for i in range(limit):
         var block := candidates[i]
         blocks.erase(block.get_instance_id())
@@ -158,21 +207,21 @@ func destroy_at(world_position: Vector3, radius: float = 1.45, power: float = 3.
         block.queue_free()
     return limit
 
-func explode(world_position: Vector3, radius: float = 4.5) -> void:
-    destroy_at(world_position, radius, 9.0)
+func explode(world_position: Vector3, radius: float = 5.0) -> void:
+    destroy_at(world_position, radius, 10.0, 36)
     _spawn_blast(world_position, radius)
 
 func _spawn_debris(pos: Vector3, color: Color, power: float, origin: Vector3) -> void:
     var debris := RigidBody3D.new()
     debris.global_position = pos
-    debris.mass = 0.65
+    debris.mass = 0.55
+    debris.linear_damp = 0.12
+    var size := rng.randf_range(0.35, 0.85)
     var mesh := BoxMesh.new()
-    mesh.size = Vector3.ONE * rng.randf_range(0.55, 0.9)
+    mesh.size = Vector3.ONE * size
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color.darkened(0.08)
-    mi.material_override = mat
+    mi.material_override = _mat(color.darkened(0.06))
     debris.add_child(mi)
     var shape := CollisionShape3D.new()
     var box := BoxShape3D.new()
@@ -180,17 +229,18 @@ func _spawn_debris(pos: Vector3, color: Color, power: float, origin: Vector3) ->
     shape.shape = box
     debris.add_child(shape)
     add_child(debris)
-    var direction := (pos - origin).normalized()
-    if direction.length() < 0.1:
+    var direction := pos - origin
+    if direction.length() < 0.05:
         direction = Vector3.UP
-    direction.y = maxf(direction.y, 0.45)
-    debris.apply_central_impulse(direction * power * rng.randf_range(0.7, 1.3))
+    direction = direction.normalized()
+    direction.y = maxf(direction.y, 0.48)
+    debris.apply_central_impulse(direction * power * rng.randf_range(0.65, 1.35))
     debris_nodes.append(debris)
     if debris_nodes.size() > MAX_DEBRIS:
-        var old: Node3D = debris_nodes.pop_front()
+        var old := debris_nodes.pop_front()
         if is_instance_valid(old):
             old.queue_free()
-    get_tree().create_timer(8.0).timeout.connect(func():
+    get_tree().create_timer(7.0).timeout.connect(func():
         if is_instance_valid(debris):
             debris.queue_free()
             debris_nodes.erase(debris))
@@ -198,11 +248,21 @@ func _spawn_debris(pos: Vector3, color: Color, power: float, origin: Vector3) ->
 func _spawn_blast(pos: Vector3, radius: float) -> void:
     var flash := OmniLight3D.new()
     flash.position = pos
-    flash.light_color = Color(1.0, 0.42, 0.12)
-    flash.light_energy = 5.0
-    flash.omni_range = radius * 3.0
+    flash.light_color = Color(1.0, 0.38, 0.12)
+    flash.light_energy = 7.0
+    flash.omni_range = radius * 2.5
     add_child(flash)
-    var timer := get_tree().create_timer(0.22)
-    timer.timeout.connect(func():
-        if is_instance_valid(flash):
-            flash.queue_free())
+    var sphere := MeshInstance3D.new()
+    var mesh := SphereMesh.new()
+    mesh.radius = 0.25
+    mesh.height = 0.5
+    sphere.mesh = mesh
+    sphere.position = pos
+    sphere.material_override = _mat(Color(1.0, 0.38, 0.12, 0.65), 0.3)
+    add_child(sphere)
+    var tween := create_tween()
+    tween.tween_property(sphere, "scale", Vector3.ONE * radius * 2.0, 0.28)
+    tween.parallel().tween_property(flash, "light_energy", 0.0, 0.28)
+    tween.tween_callback(func():
+        if is_instance_valid(sphere): sphere.queue_free()
+        if is_instance_valid(flash): flash.queue_free())

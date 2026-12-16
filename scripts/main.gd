@@ -120,9 +120,9 @@ func _build_building(origin: Vector3, palette: Array, seed: int) -> void:
     var w := rng.randi_range(7, 10)
     var d := rng.randi_range(7, 10)
     var floors := rng.randi_range(4, 7)
-    var wall := palette[0] as Color
-    var trim := palette[1] as Color
-    var glass := palette[2] as Color
+    var wall: Color = palette[0]
+    var trim: Color = palette[1]
+    var glass: Color = palette[2]
     var floor_height := 2.6
     var height := floors * floor_height
     # Solid lower floor, upper floors have window openings and visible interiors.

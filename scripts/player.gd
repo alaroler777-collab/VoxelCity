@@ -21,8 +21,16 @@ var joystick_touch := -1
 var run_enabled := false
 
 func _ready() -> void:
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.36
+    capsule.height = 1.8
+    var collision := CollisionShape3D.new()
+    collision.shape = capsule
+    collision.position = Vector3(0, 0.9, 0)
+    add_child(collision)
+
     camera = Camera3D.new()
-    camera.position = Vector3(0, 0.62, 0)
+    camera.position = Vector3(0, 1.55, 0)
     camera.current = true
     camera.fov = 78
     add_child(camera)

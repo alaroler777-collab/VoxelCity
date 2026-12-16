@@ -1,0 +1,43 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.gd'
+      - '**.tscn'
+      - '**.tres'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  build:
+    name: Export Android APK (ARM64)
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare output folder
+        run: mkdir -p build
+
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
+      - name: Export APK
+        run: godot --headless --path . --export-debug "Android" build/VoxelCity.apk
+
+      - name: Verify APK
+        run: test -s build/VoxelCity.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxelCity-Android-APK
+          path: build/VoxelCity.apk
+          if-no-files-found: error
+          retention-days: 14
